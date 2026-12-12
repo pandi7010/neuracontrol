@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NeuraControl — Industrial Production Monitoring
+
+**NeuraControl** is a **NeuraGlobal** industrial IoT & production analytics platform for cashew sorting lines.
+
+> *Intelligent Monitoring. Complete Machine Visibility.*
+
+## Architecture & Security
+
+- **No Application Login Screen**: Authorized administrators open the dashboard directly.
+- **Network / Private Gateway Protection**: Protect the dashboard and internal APIs at the hosting/network layer (Cloudflare Access, Tailscale, WireGuard, VPC IP allowlist), optionally enforced at the Next.js proxy layer (`src/proxy.ts`) via `ADMIN_ALLOWED_IPS` or `ADMIN_GATEWAY_HEADER` / `ADMIN_GATEWAY_SECRET`.
+- **Zero Plaintext Credentials**: Machine API keys are cryptographically generated on the server, returned **only once** during registration/regeneration, and stored strictly as SHA-256 / HMAC-SHA256 hashes in `machine_credentials`.
+- **Supabase RLS & Credential Isolation**: `machine_credentials` has RLS enabled with zero `anon`/`authenticated` policies and explicit `REVOKE ALL ON TABLE machine_credentials FROM anon, authenticated`.
+- **Machine Identity Isolation**: `POST /api/v1/telemetry` and `POST /api/v1/heartbeat` verify that the authenticated API key owns the `machine_id` in the payload.
 
 ## Getting Started
 
-First, run the development server:
-
+### 1. Environment Configuration
+Copy `.env.example` to `.env.local`:
 ```bash
+cp .env.example .env.local
+```
+- **Production (Supabase PostgreSQL + Supabase Realtime)**: Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`, then execute `supabase/migrations/001_initial_schema.sql` and `supabase/seed_grades.sql` in your Supabase SQL Editor.
+- **Local Development**: If Supabase variables are omitted, NeuraControl uses an embedded local SQLite store (`.data/neuracontrol.db`) with Server-Sent Events (`/api/stream`) so you can test the entire registration, heartbeat, telemetry, and report export workflow locally.
+
+### 2. Run Development Server
+```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Deploy to Render
+A [`render.yaml`](render.yaml) Blueprint is included, or create a **Web Service** on Render with:
+- **Build Command**: `npm ci && npm run build`
+- **Start Command**: `npm run start`
+- **Health Check Path**: `/api/settings`
+- **Environment Variables** (set in Render Dashboard, never committed to git):
+  - `NEXT_PUBLIC_SUPABASE_URL`
+  - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+  - `SUPABASE_SERVICE_ROLE_KEY`
+  - `API_KEY_PEPPER` (random 32+ char secret)
+  - `OFFLINE_THRESHOLD_SECONDS=90`, `WARNING_THRESHOLD_SECONDS=45`, `HEARTBEAT_INTERVAL_SECONDS=20`
+  - **Network Security**: Configure `ADMIN_ALLOWED_IPS` (or `ADMIN_GATEWAY_HEADER` + `ADMIN_GATEWAY_SECRET`) and/or place Render behind a private gateway (Cloudflare Access / Tailscale / IP allowlist) so the admin UI and registration endpoints are not exposed to the unrestricted public internet.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Machine Communication API
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+All timestamps are UTC ISO-8601. Authenticate with `Authorization: Bearer <api_key>` or `x-api-key: <api_key>`.
 
-## Learn More
+### `POST /api/v1/heartbeat` (every 15–30 seconds)
+```json
+{
+  "machine_id": "NC-MCH-XXXXXXXX",
+  "operating_status": "running",
+  "software_version": "2.4.1",
+  "ai_model_version": "cashew-vision-v4.2",
+  "cpu_usage_pct": 42.5,
+  "memory_usage_pct": 61.2,
+  "temperature_c": 54.0,
+  "fps": 60.0,
+  "uptime_seconds": 3600
+}
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### `POST /api/v1/telemetry`
+```json
+{
+  "machine_id": "NC-MCH-XXXXXXXX",
+  "event_id": "evt-2026-12-12-0001",
+  "timestamp": "2026-12-12T06:00:00Z",
+  "interval_seconds": 60,
+  "running_seconds": 58,
+  "total_detected": 1000,
+  "good_count": 900,
+  "undefined_count": 30,
+  "rejected_count": 70,
+  "grade_counts": {
+    "W180": 200,
+    "W240": 350,
+    "W320": 350
+  },
+  "good_weight_kg": 2.025,
+  "undefined_weight_kg": 0.06,
+  "rejected_weight_kg": 0.14,
+  "total_weight_kg": 2.225,
+  "fps": 60.0
+}
+```

@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: neuracontrol
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/settings
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: API_KEY_PEPPER
+        generateValue: true
+      - key: ADMIN_ALLOWED_IPS
+        sync: false
+      - key: ADMIN_GATEWAY_HEADER
+        sync: false
+      - key: ADMIN_GATEWAY_SECRET
+        sync: false
+      - key: OFFLINE_THRESHOLD_SECONDS
+        value: "90"
+      - key: WARNING_THRESHOLD_SECONDS
+        value: "45"
+      - key: HEARTBEAT_INTERVAL_SECONDS
+        value: "20"
