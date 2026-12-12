@@ -79,3 +79,14 @@ export function getClientIp(headers: Headers): string {
   }
   return "127.0.0.1";
 }
+
+/**
+ * Public address of this site. Behind a reverse proxy (Render) the request origin is http://localhost:<port>.
+ */
+export function publicOrigin(headers: Headers, fallback: string): string {
+  const configured = (process.env.PUBLIC_BASE_URL || process.env.RENDER_EXTERNAL_URL)?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  const host = headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  if (host) return `${headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https"}://${host}`;
+  return fallback;
+}

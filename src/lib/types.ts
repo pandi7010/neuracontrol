@@ -63,11 +63,13 @@ export interface ProductionLogRecord {
   undefined_count: number;
   rejected_count: number;
   grade_counts: Record<string, number>;
-  good_weight_kg: number;
-  undefined_weight_kg: number;
-  rejected_weight_kg: number;
-  total_weight_kg: number;
+  good_weight_kg: number | null;
+  undefined_weight_kg: number | null;
+  rejected_weight_kg: number | null;
+  total_weight_kg: number | null;
   fps: number;
+  idle_seconds: number;
+  downtime_seconds: number;
   is_sample: boolean;
   created_at: string;
 }
@@ -100,7 +102,7 @@ export interface MachineSessionRecord {
   software_version: string | null;
   ai_model_version: string | null;
   total_detected: number;
-  total_weight_kg: number;
+  total_weight_kg: number | null;
   running_seconds: number;
   is_sample: boolean;
   created_at: string;
@@ -129,10 +131,10 @@ export interface MachineSummary extends MachineRecord {
   good_count: number;
   undefined_count: number;
   rejected_count: number;
-  good_weight_kg: number;
-  undefined_weight_kg: number;
-  rejected_weight_kg: number;
-  total_weight_kg: number;
+  good_weight_kg: number | null;
+  undefined_weight_kg: number | null;
+  rejected_weight_kg: number | null;
+  total_weight_kg: number | null;
   latest_fps: number;
   grade_counts: Record<string, number>;
 }
@@ -148,10 +150,10 @@ export interface DashboardKPIs {
   good_count: number;
   undefined_count: number;
   rejected_count: number;
-  total_weight_kg: number;
-  good_weight_kg: number;
-  undefined_weight_kg: number;
-  rejected_weight_kg: number;
+  total_weight_kg: number | null;
+  good_weight_kg: number | null;
+  undefined_weight_kg: number | null;
+  rejected_weight_kg: number | null;
 }
 
 export interface DashboardPayload {
@@ -174,7 +176,7 @@ export interface DashboardPayload {
     good_count: number;
     undefined_count: number;
     rejected_count: number;
-    total_weight_kg: number;
+    total_weight_kg: number | null;
     running_hours: number;
   }>;
   includeSample: boolean;
@@ -200,10 +202,10 @@ export interface MachineDetailPayload {
     good_count: number;
     undefined_count: number;
     rejected_count: number;
-    good_weight_kg: number;
-    undefined_weight_kg: number;
-    rejected_weight_kg: number;
-    total_weight_kg: number;
+    good_weight_kg: number | null;
+    undefined_weight_kg: number | null;
+    rejected_weight_kg: number | null;
+    total_weight_kg: number | null;
     running_hours: number;
   }>;
   dailyChart: Array<{
@@ -213,10 +215,10 @@ export interface MachineDetailPayload {
     good_count: number;
     undefined_count: number;
     rejected_count: number;
-    good_weight_kg: number;
-    undefined_weight_kg: number;
-    rejected_weight_kg: number;
-    total_weight_kg: number;
+    good_weight_kg: number | null;
+    undefined_weight_kg: number | null;
+    rejected_weight_kg: number | null;
+    total_weight_kg: number | null;
     running_hours: number;
   }>;
   heartbeats: MachineHeartbeatRecord[];

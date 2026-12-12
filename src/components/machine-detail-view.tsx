@@ -1,5 +1,6 @@
 "use client";
 
+import { kg } from "@/lib/utils";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -439,22 +440,22 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
         />
         <StatTile
           label="Total Weight (kg)"
-          value={`${m.total_weight_kg.toFixed(3)} kg`}
+          value={kg(m.total_weight_kg, 3, true)}
           icon={<Scale className="h-3.5 w-3.5 text-blue-600" />}
         />
         <StatTile
           label="Good Weight (kg)"
-          value={`${m.good_weight_kg.toFixed(3)} kg`}
+          value={kg(m.good_weight_kg, 3, true)}
           accent="text-emerald-700"
         />
         <StatTile
           label="Undefined Weight (kg)"
-          value={`${m.undefined_weight_kg.toFixed(3)} kg`}
+          value={kg(m.undefined_weight_kg, 3, true)}
           accent="text-amber-700"
         />
         <StatTile
           label="Rejected Weight (kg)"
-          value={`${m.rejected_weight_kg.toFixed(3)} kg`}
+          value={kg(m.rejected_weight_kg, 3, true)}
           accent="text-red-700"
         />
         <StatTile
@@ -653,7 +654,7 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
             <CardDescription>Processed weight across good, undefined, and rejected streams</CardDescription>
           </CardHeader>
           <CardContent className="h-60 sm:h-68">
-            {m.total_weight_kg > 0 ? (
+            {(m.total_weight_kg ?? 0) > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weightDistributionData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
@@ -765,7 +766,7 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
                           {log.rejected_count.toLocaleString()}
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-xs font-medium">
-                          {log.total_weight_kg.toFixed(3)}
+                          {kg(log.total_weight_kg, 3)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-xs">
                           {log.fps.toFixed(1)}
@@ -885,7 +886,7 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
                           {s.total_detected.toLocaleString()}
                         </TableCell>
                         <TableCell className="text-right tabular-nums text-xs">
-                          {s.total_weight_kg.toFixed(3)} kg
+                          {kg(s.total_weight_kg, 3, true)}
                         </TableCell>
                       </TableRow>
                     ))

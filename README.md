@@ -84,3 +84,23 @@ All timestamps are UTC ISO-8601. Authenticate with `Authorization: Bearer <api_k
   "fps": 60.0
 }
 ```
+
+## Deployment notes (grader integration)
+
+1. Supabase SQL editor: run `supabase/migrations/002_weight_null_time_split_rls.sql` (before deploying).
+2. Render environment: set `ADMIN_ALLOWED_IPS` (comma separated public IPs allowed to open the dashboard and admin API).
+   Without it (and without the gateway header pair) a production deployment answers **403** to everything except
+   `/api/v1/*` and `GET /api/settings`. The 403 answer shows `your_ip`.
+3. `PUBLIC_BASE_URL` is optional; on Render the public address is taken from `RENDER_EXTERNAL_URL`.
+
+### Machine API
+
+Header: `Authorization: Bearer <machine API key>`.
+
+- `POST /api/v1/heartbeat`: `machine_id`, `timestamp`, `operating_status` (running | idle | stopped | warning | error),
+  `software_version`, `ai_model_version`, `fps`. The server marks a machine offline after 90 s without one.
+- `POST /api/v1/telemetry`: `machine_id`, `event_id`, `timestamp`, `interval_seconds`, `running_seconds`, `idle_seconds`,
+  `downtime_seconds`, `total_detected`, `good_count`, `undefined_count`, `rejected_count`, `grade_counts`,
+  `grade_categories` (`{code: good | undefined | rejected}`, defines codes new to the website), the four `*_weight_kg`
+  (all `null` when not measured), `fps`, `operating_status`.
+  201 stored; 409 `DUPLICATE_EVENT_ID` already stored (treat as delivered); 400 invalid; 401 / 403 key or machine wrong.

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
   authenticateMachineByApiKey,
+  ConflictError,
+  createGrade,
   DuplicateEventError,
   listGrades,
   recordTelemetry,
@@ -19,10 +21,14 @@ const TelemetrySchema = z.object({
   undefined_count: z.number().int().min(0),
   rejected_count: z.number().int().min(0),
   grade_counts: z.record(z.string().trim().min(1), z.number().int().min(0)),
-  good_weight_kg: z.number().finite().min(0),
-  undefined_weight_kg: z.number().finite().min(0),
-  rejected_weight_kg: z.number().finite().min(0),
-  total_weight_kg: z.number().finite().min(0),
+  // Category of each grade code, so a class that is new to the website can be defined instead of rejected.
+  grade_categories: z.record(z.string().trim().min(1).max(60), z.enum(["good", "undefined", "rejected"])).optional(),
+  idle_seconds: z.number().finite().min(0).default(0),
+  downtime_seconds: z.number().finite().min(0).default(0),
+  good_weight_kg: z.number().finite().min(0).nullable(),
+  undefined_weight_kg: z.number().finite().min(0).nullable(),
+  rejected_weight_kg: z.number().finite().min(0).nullable(),
+  total_weight_kg: z.number().finite().min(0).nullable(),
   fps: z.number().finite().min(0).max(10000).default(0),
   operating_status: z.enum(["running", "idle", "stopped", "warning", "error"]).optional(),
 });
@@ -86,6 +92,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (data.running_seconds + data.idle_seconds + data.downtime_seconds > data.interval_seconds + 2) {
+    return NextResponse.json(
+      { error: "running + idle + downtime seconds cannot exceed interval_seconds.", code: "INVALID_TIME_SPLIT" },
+      { status: 400 }
+    );
+  }
+
   // Validate count totals: good + undefined + rejected === total_detected
   const sumCategories = data.good_count + data.undefined_count + data.rejected_count;
   if (sumCategories !== data.total_detected) {
@@ -98,21 +111,54 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Validate weight consistency within 0.05 kg rounding tolerance
-  const sumWeights = data.good_weight_kg + data.undefined_weight_kg + data.rejected_weight_kg;
-  if (Math.abs(sumWeights - data.total_weight_kg) > 0.05) {
-    return NextResponse.json(
-      {
-        error: `Weight mismatch: good_weight_kg + undefined_weight_kg + rejected_weight_kg (${sumWeights.toFixed(4)}) does not match total_weight_kg (${data.total_weight_kg.toFixed(4)}).`,
-        code: "WEIGHT_SUM_MISMATCH",
-      },
-      { status: 400 }
-    );
+  // Weights: all four unknown (null), or all four numbers that add up (0.05 kg rounding tolerance).
+  const weights = [data.good_weight_kg, data.undefined_weight_kg, data.rejected_weight_kg, data.total_weight_kg];
+  if (weights.some((w) => w === null)) {
+    if (weights.some((w) => w !== null)) {
+      return NextResponse.json(
+        { error: "Weights must be either all null or all numbers.", code: "WEIGHT_SUM_MISMATCH" },
+        { status: 400 }
+      );
+    }
+  } else {
+    const [good, undef, rejected, total] = weights as number[];
+    const sumWeights = good + undef + rejected;
+    if (Math.abs(sumWeights - total) > 0.05) {
+      return NextResponse.json(
+        {
+          error: `Weight mismatch: good_weight_kg + undefined_weight_kg + rejected_weight_kg (${sumWeights.toFixed(4)}) does not match total_weight_kg (${total.toFixed(4)}).`,
+          code: "WEIGHT_SUM_MISMATCH",
+        },
+        { status: 400 }
+      );
+    }
   }
 
   // Validate grade_counts against configured grade_definitions & consistency with counts
-  const grades = await listGrades(false);
-  const gradeMap = new Map(grades.map((g) => [g.code, g]));
+  let grades = await listGrades(true);
+  const categories = Object.entries(data.grade_categories ?? {}).slice(0, 100);
+  const known = new Set(grades.map((g) => g.code));
+  let added = false;
+  for (const [rawCode, category] of categories) {
+    const code = rawCode.trim().toUpperCase();
+    if (known.has(code) || !Object.keys(data.grade_counts).some((c) => c.trim().toUpperCase() === code)) continue;
+    try {
+      await createGrade({
+        code,
+        name: rawCode.trim(),
+        category,
+        color: category === "good" ? "#16a34a" : category === "rejected" ? "#dc2626" : "#f59e0b",
+        sort_order: 100,
+        description: `Added automatically from machine ${auth.machine.machine_id}`,
+      });
+    } catch (err) {
+      if (!(err instanceof ConflictError)) throw err; // another machine added it at the same moment
+    }
+    known.add(code);
+    added = true;
+  }
+  if (added) grades = await listGrades(true);
+  const gradeMap = new Map(grades.filter((g) => g.is_active).map((g) => [g.code, g]));
 
   const normalizedGrades: Record<string, number> = {};
   let goodGradeSum = 0;
@@ -190,6 +236,8 @@ export async function POST(request: NextRequest) {
       undefined_weight_kg: data.undefined_weight_kg,
       rejected_weight_kg: data.rejected_weight_kg,
       total_weight_kg: data.total_weight_kg,
+      idle_seconds: data.idle_seconds,
+      downtime_seconds: data.downtime_seconds,
       fps: data.fps,
       operating_status: data.operating_status,
     });

@@ -1,3 +1,4 @@
+import { publicOrigin } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 import { NotFoundError, regenerateMachineApiKey } from "@/lib/db/repository";
 
@@ -8,7 +9,7 @@ export async function POST(
   try {
     const { id } = await context.params;
     const result = await regenerateMachineApiKey(decodeURIComponent(id));
-    const origin = request.nextUrl.origin;
+    const origin = publicOrigin(request.headers, request.nextUrl.origin);
 
     return NextResponse.json({
       machine: result.machine,

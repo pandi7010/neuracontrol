@@ -1,5 +1,6 @@
 "use client";
 
+import { kg } from "@/lib/utils";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Download,
@@ -298,7 +299,7 @@ export function ReportsView({
           <SummaryBox label="Total Detected" value={report.summary.total_detected.toLocaleString()} />
           <SummaryBox label="Good Cashews" value={report.summary.good_count.toLocaleString()} accent="text-emerald-700" />
           <SummaryBox label="Rejected Cashews" value={report.summary.rejected_count.toLocaleString()} accent="text-red-700" />
-          <SummaryBox label="Total Weight" value={`${report.summary.total_weight_kg.toFixed(3)} kg`} />
+          <SummaryBox label="Total Weight" value={kg(report.summary.total_weight_kg, 3, true)} />
           <SummaryBox label="Running / Downtime" value={`${report.summary.running_hours.toFixed(2)}h / ${report.summary.downtime_hours.toFixed(2)}h`} />
         </div>
       )}
@@ -459,7 +460,7 @@ export function ReportsView({
                       <TableCell className="text-right tabular-nums text-xs font-medium">{m.total_detected.toLocaleString()}</TableCell>
                       <TableCell className="text-right tabular-nums text-xs text-emerald-700">{m.good_count.toLocaleString()}</TableCell>
                       <TableCell className="text-right tabular-nums text-xs text-red-700">{m.rejected_count.toLocaleString()}</TableCell>
-                      <TableCell className="text-right tabular-nums text-xs font-medium">{m.total_weight_kg.toFixed(3)}</TableCell>
+                      <TableCell className="text-right tabular-nums text-xs font-medium">{kg(m.total_weight_kg, 3)}</TableCell>
                     </TableRow>
                   ))
                 )}
@@ -507,7 +508,7 @@ export function ReportsView({
                         {r.rejected_count.toLocaleString()}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-xs font-medium">
-                        {r.total_weight_kg.toFixed(3)}
+                        {kg(r.total_weight_kg, 3)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-xs">
                         {r.running_hours.toFixed(2)}

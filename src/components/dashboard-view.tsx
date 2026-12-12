@@ -1,5 +1,6 @@
 "use client";
 
+import { kg } from "@/lib/utils";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -144,7 +145,7 @@ export function DashboardView() {
     };
   }, [dateFilter, includeSample]);
 
-  const { channelMode } = useRealtimeRefresh(fetchDashboard, 10000);
+  useRealtimeRefresh(fetchDashboard, 10000);
 
   const filteredMachines = useMemo(() => {
     if (!data) return [];
@@ -243,7 +244,7 @@ export function DashboardView() {
             </h1>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-              {channelMode === "supabase" ? "Supabase Realtime" : "Live Stream"}
+              Live Stream
             </span>
             {data?.backend === "local-sqlite" && (
               <span
@@ -392,10 +393,10 @@ export function DashboardView() {
         />
         <KpiCard
           label="Total Processed Weight"
-          value={kpis ? `${kpis.total_weight_kg.toFixed(2)} kg` : "—"}
+          value={kpis ? kg(kpis.total_weight_kg, 2, true) : "—"}
           sub={
             kpis
-              ? `Good: ${kpis.good_weight_kg.toFixed(2)} kg`
+              ? `Good: ${kg(kpis.good_weight_kg, 2, true)}`
               : undefined
           }
           icon={<Scale className="h-4 w-4 text-blue-600" />}
@@ -556,7 +557,7 @@ export function DashboardView() {
                     <div>
                       <div className="text-[10px] text-slate-500">Weight</div>
                       <div className="font-semibold tabular-nums text-slate-900">
-                        {m.total_weight_kg.toFixed(2)} kg
+                        {kg(m.total_weight_kg, 2, true)}
                       </div>
                     </div>
                   </div>
@@ -657,7 +658,7 @@ export function DashboardView() {
                       {m.total_detected.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right tabular-nums text-xs font-medium">
-                      {m.total_weight_kg.toFixed(2)} kg
+                      {kg(m.total_weight_kg, 2, true)}
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu.Root>

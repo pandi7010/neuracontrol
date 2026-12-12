@@ -1,3 +1,4 @@
+import { kg } from "@/lib/utils";
 import ExcelJS from "exceljs";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -44,12 +45,13 @@ export function buildCsvReport(report: ReportPayload): Buffer {
   lines.push([csvEscape("Good Cashews"), csvEscape(report.summary.good_count)].join(","));
   lines.push([csvEscape("Undefined Cashews"), csvEscape(report.summary.undefined_count)].join(","));
   lines.push([csvEscape("Rejected Cashews"), csvEscape(report.summary.rejected_count)].join(","));
-  lines.push([csvEscape("Good Weight (kg)"), csvEscape(report.summary.good_weight_kg.toFixed(3))].join(","));
-  lines.push([csvEscape("Undefined Weight (kg)"), csvEscape(report.summary.undefined_weight_kg.toFixed(3))].join(","));
-  lines.push([csvEscape("Rejected Weight (kg)"), csvEscape(report.summary.rejected_weight_kg.toFixed(3))].join(","));
-  lines.push([csvEscape("Total Weight (kg)"), csvEscape(report.summary.total_weight_kg.toFixed(3))].join(","));
+  lines.push([csvEscape("Good Weight (kg)"), csvEscape(kg(report.summary.good_weight_kg))].join(","));
+  lines.push([csvEscape("Undefined Weight (kg)"), csvEscape(kg(report.summary.undefined_weight_kg))].join(","));
+  lines.push([csvEscape("Rejected Weight (kg)"), csvEscape(kg(report.summary.rejected_weight_kg))].join(","));
+  lines.push([csvEscape("Total Weight (kg)"), csvEscape(kg(report.summary.total_weight_kg))].join(","));
   lines.push([csvEscape("Running Hours"), csvEscape(report.summary.running_hours.toFixed(2))].join(","));
   lines.push([csvEscape("Downtime Hours"), csvEscape(report.summary.downtime_hours.toFixed(2))].join(","));
+  lines.push([csvEscape("Idle Hours"), csvEscape(report.summary.idle_hours.toFixed(2))].join(","));
   lines.push("");
 
   if (report.reportType === "grade") {
@@ -107,10 +109,10 @@ export function buildCsvReport(report: ReportPayload): Buffer {
           m.good_count,
           m.undefined_count,
           m.rejected_count,
-          m.good_weight_kg.toFixed(3),
-          m.undefined_weight_kg.toFixed(3),
-          m.rejected_weight_kg.toFixed(3),
-          m.total_weight_kg.toFixed(3),
+          kg(m.good_weight_kg),
+          kg(m.undefined_weight_kg),
+          kg(m.rejected_weight_kg),
+          kg(m.total_weight_kg),
         ]
           .map(csvEscape)
           .join(",")
@@ -143,10 +145,10 @@ export function buildCsvReport(report: ReportPayload): Buffer {
           row.good_count,
           row.undefined_count,
           row.rejected_count,
-          row.good_weight_kg.toFixed(3),
-          row.undefined_weight_kg.toFixed(3),
-          row.rejected_weight_kg.toFixed(3),
-          row.total_weight_kg.toFixed(3),
+          kg(row.good_weight_kg),
+          kg(row.undefined_weight_kg),
+          kg(row.rejected_weight_kg),
+          kg(row.total_weight_kg),
           row.running_hours.toFixed(2),
           row.downtime_hours.toFixed(2),
           ...gradeCodes.map((c) => row.grade_counts[c] ?? 0),
@@ -198,10 +200,10 @@ export async function buildExcelReport(report: ReportPayload): Promise<Buffer> {
     report.summary.good_count,
     report.summary.undefined_count,
     report.summary.rejected_count,
-    Number(report.summary.good_weight_kg.toFixed(3)),
-    Number(report.summary.undefined_weight_kg.toFixed(3)),
-    Number(report.summary.rejected_weight_kg.toFixed(3)),
-    Number(report.summary.total_weight_kg.toFixed(3)),
+    (report.summary.good_weight_kg === null ? "N/A" : Number(report.summary.good_weight_kg.toFixed(3))),
+    (report.summary.undefined_weight_kg === null ? "N/A" : Number(report.summary.undefined_weight_kg.toFixed(3))),
+    (report.summary.rejected_weight_kg === null ? "N/A" : Number(report.summary.rejected_weight_kg.toFixed(3))),
+    (report.summary.total_weight_kg === null ? "N/A" : Number(report.summary.total_weight_kg.toFixed(3))),
     Number(report.summary.running_hours.toFixed(2)),
     Number(report.summary.downtime_hours.toFixed(2)),
   ]);
@@ -232,10 +234,10 @@ export async function buildExcelReport(report: ReportPayload): Promise<Buffer> {
       row.good_count,
       row.undefined_count,
       row.rejected_count,
-      Number(row.good_weight_kg.toFixed(3)),
-      Number(row.undefined_weight_kg.toFixed(3)),
-      Number(row.rejected_weight_kg.toFixed(3)),
-      Number(row.total_weight_kg.toFixed(3)),
+      (row.good_weight_kg === null ? "N/A" : Number(row.good_weight_kg.toFixed(3))),
+      (row.undefined_weight_kg === null ? "N/A" : Number(row.undefined_weight_kg.toFixed(3))),
+      (row.rejected_weight_kg === null ? "N/A" : Number(row.rejected_weight_kg.toFixed(3))),
+      (row.total_weight_kg === null ? "N/A" : Number(row.total_weight_kg.toFixed(3))),
       Number(row.running_hours.toFixed(2)),
       Number(row.downtime_hours.toFixed(2)),
       ...gradeCodes.map((c) => row.grade_counts[c] ?? 0),
@@ -296,7 +298,7 @@ export async function buildExcelReport(report: ReportPayload): Promise<Buffer> {
       m.good_count,
       m.undefined_count,
       m.rejected_count,
-      Number(m.total_weight_kg.toFixed(3)),
+      (m.total_weight_kg === null ? "N/A" : Number(m.total_weight_kg.toFixed(3))),
     ]);
   }
   machineSheet.columns.forEach((col) => {
@@ -348,10 +350,10 @@ export function buildPdfReport(report: ReportPayload): Buffer {
         report.summary.good_count.toLocaleString(),
         report.summary.undefined_count.toLocaleString(),
         report.summary.rejected_count.toLocaleString(),
-        report.summary.good_weight_kg.toFixed(3),
-        report.summary.undefined_weight_kg.toFixed(3),
-        report.summary.rejected_weight_kg.toFixed(3),
-        report.summary.total_weight_kg.toFixed(3),
+        kg(report.summary.good_weight_kg),
+        kg(report.summary.undefined_weight_kg),
+        kg(report.summary.rejected_weight_kg),
+        kg(report.summary.total_weight_kg),
         report.summary.running_hours.toFixed(2),
         report.summary.downtime_hours.toFixed(2),
       ],
@@ -405,7 +407,7 @@ export function buildPdfReport(report: ReportPayload): Buffer {
         m.total_detected.toLocaleString(),
         m.good_count.toLocaleString(),
         m.rejected_count.toLocaleString(),
-        m.total_weight_kg.toFixed(3),
+        kg(m.total_weight_kg),
       ]),
       theme: "striped",
       headStyles: { fillColor: [37, 99, 235], textColor: 255, fontSize: 8 },
@@ -434,10 +436,10 @@ export function buildPdfReport(report: ReportPayload): Buffer {
         r.good_count.toLocaleString(),
         r.undefined_count.toLocaleString(),
         r.rejected_count.toLocaleString(),
-        r.good_weight_kg.toFixed(3),
-        r.undefined_weight_kg.toFixed(3),
-        r.rejected_weight_kg.toFixed(3),
-        r.total_weight_kg.toFixed(3),
+        kg(r.good_weight_kg),
+        kg(r.undefined_weight_kg),
+        kg(r.rejected_weight_kg),
+        kg(r.total_weight_kg),
         r.running_hours.toFixed(2),
       ]),
       theme: "striped",

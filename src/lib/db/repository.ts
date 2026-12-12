@@ -68,6 +68,10 @@ function parseJson<T>(val: unknown, fallback: T): T {
   return val as T;
 }
 
+function toKg(val: unknown): number | null {
+  return val === null || val === undefined ? null : Number(val);
+}
+
 function normalizeMachineRow(row: Record<string, unknown>): MachineRecord {
   return {
     id: String(row.id),
@@ -129,11 +133,13 @@ function normalizeLogRow(row: Record<string, unknown>): ProductionLogRecord {
     undefined_count: Number(row.undefined_count),
     rejected_count: Number(row.rejected_count),
     grade_counts: parseJson<Record<string, number>>(row.grade_counts, {}),
-    good_weight_kg: Number(row.good_weight_kg),
-    undefined_weight_kg: Number(row.undefined_weight_kg),
-    rejected_weight_kg: Number(row.rejected_weight_kg),
-    total_weight_kg: Number(row.total_weight_kg),
+    good_weight_kg: toKg(row.good_weight_kg),
+    undefined_weight_kg: toKg(row.undefined_weight_kg),
+    rejected_weight_kg: toKg(row.rejected_weight_kg),
+    total_weight_kg: toKg(row.total_weight_kg),
     fps: Number(row.fps || 0),
+    idle_seconds: Number(row.idle_seconds || 0),
+    downtime_seconds: Number(row.downtime_seconds || 0),
     is_sample: Boolean(row.is_sample),
     created_at: String(row.created_at),
   };
@@ -906,10 +912,12 @@ export async function recordTelemetry(input: {
   undefined_count: number;
   rejected_count: number;
   grade_counts: Record<string, number>;
-  good_weight_kg: number;
-  undefined_weight_kg: number;
-  rejected_weight_kg: number;
-  total_weight_kg: number;
+  good_weight_kg: number | null;
+  undefined_weight_kg: number | null;
+  rejected_weight_kg: number | null;
+  total_weight_kg: number | null;
+  idle_seconds: number;
+  downtime_seconds: number;
   fps: number;
   operating_status?: OperatingStatus;
 }): Promise<ProductionLogRecord> {
@@ -918,6 +926,9 @@ export async function recordTelemetry(input: {
   const { machine } = input;
 
   let logRecord: ProductionLogRecord;
+  // A queued report that arrives after an outage must not overwrite the machine's newer status.
+  const isCurrent = !machine.last_heartbeat_at || Date.parse(tsIso) >= Date.parse(machine.last_heartbeat_at);
+  const newStatus = isCurrent ? input.operating_status : undefined;
 
   if (isSupabaseServerConfigured()) {
     const supabase = getSupabaseAdminClient();
@@ -939,6 +950,8 @@ export async function recordTelemetry(input: {
         rejected_weight_kg: input.rejected_weight_kg,
         total_weight_kg: input.total_weight_kg,
         fps: input.fps,
+        idle_seconds: input.idle_seconds,
+        downtime_seconds: input.downtime_seconds,
         is_sample: machine.is_sample,
       })
       .select()
@@ -957,8 +970,8 @@ export async function recordTelemetry(input: {
       last_telemetry_at: tsIso,
       updated_at: nowIso,
     };
-    if (input.operating_status) {
-      machinePatch.operating_status = input.operating_status;
+    if (newStatus) {
+      machinePatch.operating_status = newStatus;
     }
     await supabase
       .from("machines")
@@ -979,7 +992,7 @@ export async function recordTelemetry(input: {
         .from("machine_sessions")
         .update({
           total_detected: Number(activeSession.total_detected || 0) + input.total_detected,
-          total_weight_kg: round4(Number(activeSession.total_weight_kg || 0) + input.total_weight_kg),
+          total_weight_kg: round4(Number(activeSession.total_weight_kg || 0) + (input.total_weight_kg ?? 0)),
           running_seconds: Number(activeSession.running_seconds || 0) + input.running_seconds,
           updated_at: nowIso,
         })
@@ -1003,8 +1016,8 @@ export async function recordTelemetry(input: {
       `INSERT INTO production_logs (
         id, machine_id, event_id, timestamp, interval_seconds, running_seconds,
         total_detected, good_count, undefined_count, rejected_count, grade_counts,
-        good_weight_kg, undefined_weight_kg, rejected_weight_kg, total_weight_kg, fps, is_sample, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        good_weight_kg, undefined_weight_kg, rejected_weight_kg, total_weight_kg, fps, is_sample, created_at, idle_seconds, downtime_seconds
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       logId,
       machine.machine_id,
@@ -1023,13 +1036,15 @@ export async function recordTelemetry(input: {
       input.total_weight_kg,
       input.fps,
       machine.is_sample ? 1 : 0,
-      nowIso
+      nowIso,
+      input.idle_seconds,
+      input.downtime_seconds
     );
 
-    if (input.operating_status) {
+    if (newStatus) {
       db.prepare(
         `UPDATE machines SET last_telemetry_at = ?, operating_status = ?, updated_at = ? WHERE machine_id = ?`
-      ).run(tsIso, input.operating_status, nowIso, machine.machine_id);
+      ).run(tsIso, newStatus, nowIso, machine.machine_id);
     } else {
       db.prepare(
         `UPDATE machines SET last_telemetry_at = ?, updated_at = ? WHERE machine_id = ?`
@@ -1049,7 +1064,7 @@ export async function recordTelemetry(input: {
          WHERE id = ?`
       ).run(
         input.total_detected,
-        input.total_weight_kg,
+        input.total_weight_kg ?? 0,
         input.running_seconds,
         nowIso,
         String(activeSession.id)
@@ -1136,18 +1151,28 @@ async function fetchLogsInRange(
 ): Promise<ProductionLogRecord[]> {
   if (isSupabaseServerConfigured()) {
     const supabase = getSupabaseAdminClient();
-    let q = supabase
-      .from("production_logs")
-      .select("*")
-      .gte("timestamp", fromIso)
-      .lte("timestamp", toIso)
-      .order("timestamp", { ascending: true });
-    if (machineId) q = q.eq("machine_id", machineId);
-    else if (!includeSample) q = q.eq("is_sample", false);
+    // Supabase returns at most 1000 rows per request: read page by page.
+    const PAGE = 1000;
+    const rows: Record<string, unknown>[] = [];
+    for (let start = 0; ; start += PAGE) {
+      let q = supabase
+        .from("production_logs")
+        .select("*")
+        .gte("timestamp", fromIso)
+        .lte("timestamp", toIso)
+        .order("timestamp", { ascending: true })
+        .order("id", { ascending: true })
+        .range(start, start + PAGE - 1);
+      if (machineId) q = q.eq("machine_id", machineId);
+      else if (!includeSample) q = q.eq("is_sample", false);
 
-    const { data, error } = await q;
-    if (error) throw new Error(error.message);
-    return (data ?? []).map((r) => normalizeLogRow(r as Record<string, unknown>));
+      const { data, error } = await q;
+      if (error) throw new Error(error.message);
+      const page = (data ?? []) as Record<string, unknown>[];
+      rows.push(...page);
+      if (page.length < PAGE) break;
+    }
+    return rows.map(normalizeLogRow);
   }
 
   const db = getSqliteDb();
@@ -1182,8 +1207,7 @@ export async function getDashboardData(params: {
     machines,
     logs,
     credentials,
-    thresholds,
-    range.windowHours
+    thresholds
   );
   const kpis = buildDashboardKpis(summaries);
   const hourlyTrend = aggregateLogsByGranularity(logs, "hourly").map((b) => ({
@@ -1255,8 +1279,7 @@ export async function getMachineDetailData(
     machines,
     logs,
     credentials,
-    thresholds,
-    range.windowHours
+    thresholds
   );
   const machine = summaries[0];
 
@@ -1355,12 +1378,13 @@ export interface ReportPayload {
     good_count: number;
     undefined_count: number;
     rejected_count: number;
-    good_weight_kg: number;
-    undefined_weight_kg: number;
-    rejected_weight_kg: number;
-    total_weight_kg: number;
+    good_weight_kg: number | null;
+    undefined_weight_kg: number | null;
+    rejected_weight_kg: number | null;
+    total_weight_kg: number | null;
     running_hours: number;
     downtime_hours: number;
+    idle_hours: number;
   };
   grades: GradeDefinition[];
   timeSeries: TimeBucketRow[];
@@ -1384,10 +1408,10 @@ export interface ReportPayload {
     good_count: number;
     undefined_count: number;
     rejected_count: number;
-    good_weight_kg: number;
-    undefined_weight_kg: number;
-    rejected_weight_kg: number;
-    total_weight_kg: number;
+    good_weight_kg: number | null;
+    undefined_weight_kg: number | null;
+    rejected_weight_kg: number | null;
+    total_weight_kg: number | null;
   }>;
 }
 
@@ -1430,8 +1454,7 @@ export async function getReportData(params: {
     machines,
     logs,
     credentials,
-    thresholds,
-    range.windowHours
+    thresholds
   );
   const kpis = buildDashboardKpis(summaries);
 
@@ -1476,6 +1499,7 @@ export async function getReportData(params: {
       total_weight_kg: kpis.total_weight_kg,
       running_hours: kpis.total_running_hours,
       downtime_hours: totalDowntimeHours,
+      idle_hours: round4(logs.reduce((acc, l) => acc + l.idle_seconds, 0) / 3600),
     },
     grades,
     timeSeries,
@@ -1585,6 +1609,8 @@ export async function seedSampleSandbox(): Promise<void> {
         timestamp: ts,
         interval_seconds: 3600,
         running_seconds: idx === 0 ? 3420 : idx === 1 ? 2400 : 1800,
+        idle_seconds: 0,
+        downtime_seconds: 0,
         total_detected: total,
         good_count: good,
         undefined_count: undef,

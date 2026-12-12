@@ -18,7 +18,27 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Hosting health check: returns only the monitoring thresholds.
+  if (request.method === "GET" && pathname === "/api/settings") {
+    return NextResponse.next();
+  }
+
   const allowedIpsRaw = process.env.ADMIN_ALLOWED_IPS?.trim();
+  const gatewayHeader = process.env.ADMIN_GATEWAY_HEADER?.trim();
+  const gatewaySecret = process.env.ADMIN_GATEWAY_SECRET?.trim();
+
+  // Fail closed: a public deployment without any admin protection serves nothing but the machine API.
+  if (process.env.NODE_ENV === "production" && !allowedIpsRaw && !(gatewayHeader && gatewaySecret)) {
+    return NextResponse.json(
+      {
+        error: "Administrator access is not configured. Set ADMIN_ALLOWED_IPS (or the gateway header variables) on the server.",
+        code: "ADMIN_ACCESS_NOT_CONFIGURED",
+        your_ip: getClientIp(request.headers),
+      },
+      { status: 403 }
+    );
+  }
+
   if (allowedIpsRaw) {
     const allowedSet = new Set(
       allowedIpsRaw
@@ -39,8 +59,6 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  const gatewayHeader = process.env.ADMIN_GATEWAY_HEADER?.trim();
-  const gatewaySecret = process.env.ADMIN_GATEWAY_SECRET?.trim();
   if (gatewayHeader && gatewaySecret) {
     const provided = request.headers.get(gatewayHeader) ?? "";
     if (!provided || !safeCompareSecret(provided, gatewaySecret)) {

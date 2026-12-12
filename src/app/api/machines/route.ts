@@ -1,3 +1,4 @@
+import { publicOrigin } from "@/lib/security";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDashboardData, registerMachine } from "@/lib/db/repository";
@@ -54,7 +55,7 @@ export async function POST(request: NextRequest) {
       location: parsed.data.location ?? null,
     });
 
-    const origin = request.nextUrl.origin;
+    const origin = publicOrigin(request.headers, request.nextUrl.origin);
 
     return NextResponse.json(
       {
