@@ -239,7 +239,7 @@ export function SettingsView() {
               />
             </div>
             <div className="flex items-center gap-2">
-              <Button type="submit" disabled={savingThresholds}>
+              <Button type="submit" disabled={savingThresholds} className="w-full sm:w-auto">
                 <Check className="h-4 w-4" />
                 {savingThresholds ? "Saving..." : "Save Thresholds"}
               </Button>
@@ -432,7 +432,7 @@ export function SettingsView() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-xs">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={handleSeedSample}>
                 Load Sample Sandbox Data
               </Button>

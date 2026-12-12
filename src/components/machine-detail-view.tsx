@@ -297,17 +297,19 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2">
           <DateFilterBar value={dateFilter} onChange={setDateFilter} />
-          <Button variant="outline" size="sm" onClick={fetchDetail}>
-            <RefreshCw className="h-3.5 w-3.5" />
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/reports?machineId=${encodeURIComponent(m.machine_id)}`}>
-              <FileBarChart2 className="h-3.5 w-3.5" />
-              Export Reports
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={fetchDetail}>
+              <RefreshCw className="h-3.5 w-3.5" />
+            </Button>
+            <Button variant="outline" size="sm" asChild className="flex-1 sm:flex-none">
+              <Link href={`/reports?machineId=${encodeURIComponent(m.machine_id)}`}>
+                <FileBarChart2 className="h-3.5 w-3.5" />
+                Export Reports
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -521,12 +523,12 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
       {/* 6 Required Charts */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* 1. Hourly Production */}
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Hourly Production</CardTitle>
             <CardDescription>Detected counts grouped by UTC hour</CardDescription>
           </CardHeader>
-          <CardContent className="h-68">
+          <CardContent className="h-60 sm:h-68">
             {data.hourlyChart.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.hourlyChart}>
@@ -547,12 +549,12 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
         </Card>
 
         {/* 2. Daily Production */}
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Daily Production</CardTitle>
             <CardDescription>Daily total detected vs good cashew output</CardDescription>
           </CardHeader>
-          <CardContent className="h-68">
+          <CardContent className="h-60 sm:h-68">
             {data.dailyChart.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.dailyChart}>
@@ -584,12 +586,12 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
         </Card>
 
         {/* 3. Grade-wise Cashew Counts */}
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Grade-Wise Cashew Counts</CardTitle>
             <CardDescription>Breakdown across configured grades</CardDescription>
           </CardHeader>
-          <CardContent className="h-68">
+          <CardContent className="h-60 sm:h-68">
             {dynamicGrades.some((g) => g.count > 0) ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dynamicGrades}>
@@ -611,12 +613,12 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
         </Card>
 
         {/* 4. Good vs Rejected Distribution */}
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Good vs Rejected Distribution</CardTitle>
             <CardDescription>Quality classification share</CardDescription>
           </CardHeader>
-          <CardContent className="h-68">
+          <CardContent className="h-60 sm:h-68">
             {goodVsRejectedData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -645,12 +647,12 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
         </Card>
 
         {/* 5. Weight Distribution */}
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Weight Distribution (kg)</CardTitle>
             <CardDescription>Processed weight across good, undefined, and rejected streams</CardDescription>
           </CardHeader>
-          <CardContent className="h-68">
+          <CardContent className="h-60 sm:h-68">
             {m.total_weight_kg > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weightDistributionData}>
@@ -672,12 +674,12 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
         </Card>
 
         {/* 6. Machine Running Hours */}
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle>Machine Running Hours vs Downtime</CardTitle>
             <CardDescription>Hourly active sorting hours compared against interval downtime</CardDescription>
           </CardHeader>
-          <CardContent className="h-68">
+          <CardContent className="h-60 sm:h-68">
             {data.hourlyChart.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.hourlyChart}>
@@ -699,7 +701,7 @@ export function MachineDetailView({ machineId }: { machineId: string }) {
 
       {/* Operational Logs Tabs */}
       <Tabs defaultValue="telemetry">
-        <TabsList>
+        <TabsList className="w-full sm:w-auto overflow-x-auto max-w-full justify-start">
           <TabsTrigger value="telemetry">
             Telemetry Logs ({data.recentLogs.length})
           </TabsTrigger>

@@ -180,23 +180,23 @@ export function ReportsView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" asChild>
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" asChild className="w-full sm:w-auto">
             <a href={buildExportUrl("xlsx")} download>
-              <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
-              Export Excel
+              <FileSpreadsheet className="h-4 w-4 text-emerald-700 shrink-0" />
+              <span className="truncate">Excel</span>
             </a>
           </Button>
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="sm" asChild className="w-full sm:w-auto">
             <a href={buildExportUrl("csv")} download>
-              <Download className="h-4 w-4 text-blue-600" />
-              Export CSV
+              <Download className="h-4 w-4 text-blue-600 shrink-0" />
+              <span className="truncate">CSV</span>
             </a>
           </Button>
-          <Button size="sm" asChild>
+          <Button size="sm" asChild className="w-full sm:w-auto">
             <a href={buildExportUrl("pdf")} download>
-              <FileText className="h-4 w-4" />
-              Export PDF
+              <FileText className="h-4 w-4 shrink-0" />
+              <span className="truncate">PDF</span>
             </a>
           </Button>
         </div>
@@ -204,16 +204,16 @@ export function ReportsView({
 
       {/* Filter Toolbar */}
       <Card>
-        <CardContent className="p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <div>
+        <CardContent className="p-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-end gap-3 w-full lg:w-auto">
+            <div className="w-full sm:w-auto">
               <label className="block text-[11px] font-medium text-slate-500 mb-1">
                 Report Dimension
               </label>
               <Select
                 value={reportType}
                 onChange={(e) => handleReportTypeChange(e.target.value as ReportType)}
-                className="w-52 text-xs"
+                className="w-full sm:w-52 text-xs"
               >
                 {REPORT_TYPES.map((rt) => (
                   <option key={rt.value} value={rt.value}>
@@ -223,14 +223,14 @@ export function ReportsView({
               </Select>
             </div>
 
-            <div>
+            <div className="w-full sm:w-auto">
               <label className="block text-[11px] font-medium text-slate-500 mb-1">
                 Machine Scope
               </label>
               <Select
                 value={machineId}
                 onChange={(e) => setMachineId(e.target.value)}
-                className="w-56 text-xs"
+                className="w-full sm:w-56 text-xs"
               >
                 <option value="all">All Registered Machines</option>
                 {machines.map((m) => (
@@ -241,7 +241,7 @@ export function ReportsView({
               </Select>
             </div>
 
-            <div>
+            <div className="w-full sm:w-auto">
               <label className="block text-[11px] font-medium text-slate-500 mb-1">
                 Reporting Period
               </label>
@@ -249,7 +249,7 @@ export function ReportsView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-end">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
             <Button
               type="button"
               variant={includeSample ? "secondary" : "outline"}
@@ -304,7 +304,7 @@ export function ReportsView({
       )}
 
       {/* Visualization Chart */}
-      <Card>
+      <Card className="min-w-0">
         <CardHeader>
           <CardTitle>
             {REPORT_TYPES.find((r) => r.value === reportType)?.label ?? "Report Chart"}
@@ -313,7 +313,7 @@ export function ReportsView({
             Visual summary for {report?.machineName ?? "selected scope"}
           </CardDescription>
         </CardHeader>
-        <CardContent className="h-72">
+        <CardContent className="h-64 sm:h-72">
           {loading || !report ? (
             <div className="flex h-full items-center justify-center text-xs text-slate-400">
               Generating report...

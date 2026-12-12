@@ -263,29 +263,31 @@ export function DashboardView() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
           <DateFilterBar value={dateFilter} onChange={setDateFilter} />
-          {data?.hasSampleData && (
+          <div className="flex flex-wrap items-center gap-2">
+            {data?.hasSampleData && (
+              <Button
+                type="button"
+                variant={includeSample ? "secondary" : "outline"}
+                size="sm"
+                onClick={() => setIncludeSample((v) => !v)}
+                title="Toggle clearly separated development sample sandbox data"
+              >
+                {includeSample ? "Sample Sandbox: ON" : "Sample Sandbox: OFF"}
+              </Button>
+            )}
             <Button
               type="button"
-              variant={includeSample ? "secondary" : "outline"}
+              variant="outline"
               size="sm"
-              onClick={() => setIncludeSample((v) => !v)}
-              title="Toggle clearly separated development sample sandbox data"
+              onClick={fetchDashboard}
+              title="Refresh metrics"
             >
-              {includeSample ? "Sample Sandbox: ON" : "Sample Sandbox: OFF"}
+              <RefreshCw className="h-3.5 w-3.5" />
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={fetchDashboard}
-            title="Refresh metrics"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-          </Button>
-          <AddMachineModal onRegistered={fetchDashboard} />
+            <AddMachineModal onRegistered={fetchDashboard} />
+          </div>
         </div>
       </div>
 
@@ -410,20 +412,20 @@ export function DashboardView() {
             </CardDescription>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 sm:flex-none">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <Input
                 placeholder="Search name, ID, factory..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 w-52 pl-8 text-xs"
+                className="h-9 sm:h-8 w-full sm:w-52 pl-8 text-xs"
               />
             </div>
             <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="h-8 text-xs"
+              className="h-9 sm:h-8 w-full sm:w-auto text-xs"
             >
               <option value="all">All Statuses</option>
               <option value="online">Online Only</option>
@@ -433,6 +435,138 @@ export function DashboardView() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
+          {/* Mobile Machine Card List */}
+          <div className="divide-y divide-slate-100 md:hidden">
+            {loading && !data ? (
+              <div className="py-10 text-center text-xs text-slate-500">
+                Loading machine fleet...
+              </div>
+            ) : filteredMachines.length === 0 ? (
+              <div className="px-4 py-10 text-center space-y-2">
+                <p className="text-sm font-medium text-slate-900">
+                  {data && data.machines.length > 0
+                    ? "No machines match your current filter"
+                    : "No production machines registered yet"}
+                </p>
+                <p className="text-xs text-slate-500">
+                  Tap <strong>Add Machine</strong> to register a cashew sorting PC and generate a one-time API key.
+                </p>
+              </div>
+            ) : (
+              filteredMachines.map((m) => (
+                <div key={m.machine_id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <Link
+                        href={`/machines/${encodeURIComponent(m.machine_id)}`}
+                        className="inline-flex items-center gap-1 text-sm font-semibold text-slate-900 hover:text-blue-600"
+                      >
+                        <span className="truncate">{m.name}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                      </Link>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                        <span className="font-mono">{m.machine_id}</span>
+                        {m.factory_name && <span>· {m.factory_name}</span>}
+                        {m.is_sample && (
+                          <Badge variant="outline" className="text-[10px]">
+                            SAMPLE
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    <DropdownMenu.Root>
+                      <DropdownMenu.Trigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          disabled={actionBusy === m.machine_id}
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.Content
+                          align="end"
+                          className="z-50 min-w-44 rounded-md border border-slate-200 bg-white p-1 shadow-lg text-xs"
+                        >
+                          <DropdownMenu.Item asChild>
+                            <Link
+                              href={`/machines/${encodeURIComponent(m.machine_id)}`}
+                              className="flex items-center gap-2 rounded-sm px-2.5 py-2 text-slate-700 hover:bg-slate-100 outline-none cursor-pointer"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              Open Machine Dashboard
+                            </Link>
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            onSelect={() => handleRegenerateKey(m)}
+                            className="flex items-center gap-2 rounded-sm px-2.5 py-2 text-slate-700 hover:bg-slate-100 outline-none cursor-pointer"
+                          >
+                            <KeyRound className="h-3.5 w-3.5" />
+                            Regenerate API Key
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item
+                            onSelect={() => handleRevokeKey(m)}
+                            className="flex items-center gap-2 rounded-sm px-2.5 py-2 text-amber-700 hover:bg-amber-50 outline-none cursor-pointer"
+                          >
+                            <ShieldAlert className="h-3.5 w-3.5" />
+                            Revoke API Key
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Separator className="my-1 h-px bg-slate-100" />
+                          <DropdownMenu.Item
+                            onSelect={() => handleDeleteMachine(m)}
+                            className="flex items-center gap-2 rounded-sm px-2.5 py-2 text-red-600 hover:bg-red-50 outline-none cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete Machine
+                          </DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <OnlineStatusBadge
+                      status={m.online_status}
+                      ageSeconds={m.heartbeat_age_seconds}
+                    />
+                    <OperatingStatusBadge
+                      operatingStatus={m.operating_status}
+                      onlineStatus={m.online_status}
+                    />
+                    <span className="text-[11px] text-slate-500 ml-auto">
+                      Seen {formatRelativeTime(m.last_heartbeat_at)}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 rounded-md border border-slate-100 bg-slate-50 p-2.5 text-xs">
+                    <div>
+                      <div className="text-[10px] text-slate-500">Run Hours</div>
+                      <div className="font-semibold tabular-nums text-slate-900">
+                        {m.running_hours.toFixed(2)}h
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-500">Detected</div>
+                      <div className="font-semibold tabular-nums text-slate-900">
+                        {m.total_detected.toLocaleString()}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-slate-500">Weight</div>
+                      <div className="font-semibold tabular-nums text-slate-900">
+                        {m.total_weight_kg.toFixed(2)} kg
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop Machine Table */}
+          <div className="hidden md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -581,19 +715,20 @@ export function DashboardView() {
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 
       {/* Hourly Fleet Production Chart + Operational Events */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className="lg:col-span-2 min-w-0">
           <CardHeader>
             <CardTitle>Fleet Hourly Throughput (UTC)</CardTitle>
             <CardDescription>
               Good, undefined, and rejected cashew detections across all selected machines
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent className="h-64 sm:h-72">
             {data && data.hourlyTrend.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.hourlyTrend}>

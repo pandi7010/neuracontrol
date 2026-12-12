@@ -86,7 +86,7 @@ export function KeyRevealPanel({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
         <div>
           <div className="text-slate-500">Machine Name</div>
           <div className="font-semibold text-slate-900">{issued.machine.name}</div>
@@ -101,7 +101,7 @@ export function KeyRevealPanel({
         <label className="block text-xs font-medium text-slate-700 mb-1">
           Machine API Key (Displayed Once)
         </label>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <code className="flex-1 rounded-md border border-slate-200 bg-slate-900 px-3 py-2 font-mono text-xs text-emerald-300 break-all select-all">
             {issued.api_key}
           </code>
@@ -110,7 +110,7 @@ export function KeyRevealPanel({
             variant="outline"
             size="sm"
             onClick={() => copyText(issued.api_key, "key")}
-            className="shrink-0"
+            className="shrink-0 w-full sm:w-auto"
           >
             {copiedKey ? (
               <>
@@ -180,12 +180,12 @@ export function KeyRevealPanel({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-        <Button type="button" variant="outline" onClick={downloadConfiguration}>
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-slate-100">
+        <Button type="button" variant="outline" onClick={downloadConfiguration} className="w-full sm:w-auto">
           <Download className="h-4 w-4" />
           Download Configuration
         </Button>
-        <Button type="button" onClick={onDone}>
+        <Button type="button" onClick={onDone} className="w-full sm:w-auto">
           Done
         </Button>
       </div>
