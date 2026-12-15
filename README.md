@@ -88,7 +88,8 @@ All timestamps are UTC ISO-8601. Authenticate with `Authorization: Bearer <api_k
 ## Deployment notes (grader integration)
 
 1. Supabase SQL editor: run `supabase/migrations/002_weight_null_time_split_rls.sql` (before deploying).
-2. Render environment: set `ADMIN_ALLOWED_IPS` (comma separated public IPs allowed to open the dashboard and admin API).
+2. Render environment: set `ADMIN_PASSWORD` (any device can then log in at `/login`, 12 h session, 5 wrong tries per 10 min per IP; needs
+   `API_KEY_PEPPER` or `ADMIN_SESSION_SECRET` for the session signature) and / or `ADMIN_ALLOWED_IPS` (comma separated public IPs that open the dashboard without a password; others use the login when `ADMIN_PASSWORD` is set).
    Without it (and without the gateway header pair) a production deployment answers **403** to everything except
    `/api/v1/*` and `GET /api/settings`. The 403 answer shows `your_ip`.
 3. `PUBLIC_BASE_URL` is optional; on Render the public address is taken from `RENDER_EXTERNAL_URL`.

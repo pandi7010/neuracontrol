@@ -90,3 +90,31 @@ export function publicOrigin(headers: Headers, fallback: string): string {
   if (host) return `${headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https"}://${host}`;
   return fallback;
 }
+
+/**
+ * Admin session cookie (password login, for devices whose IP changes, e.g. a phone on mobile data).
+ * Token = "<expiry unix seconds>.<HMAC-SHA256 of the expiry>"; nothing secret is stored in it, and it is checked in constant time.
+ */
+export const SESSION_COOKIE = "nc_admin";
+export const SESSION_TTL_SECONDS = 12 * 60 * 60;
+
+function sessionSecret(): string {
+  return (process.env.ADMIN_SESSION_SECRET || process.env.API_KEY_PEPPER || "").trim();
+}
+
+export function createSessionToken(nowSeconds = Math.floor(Date.now() / 1000)): string | null {
+  const secret = sessionSecret();
+  if (!secret) return null;
+  const expiry = String(nowSeconds + SESSION_TTL_SECONDS);
+  const mac = createHmac("sha256", secret).update(`session:${expiry}`, "utf8").digest("hex");
+  return `${expiry}.${mac}`;
+}
+
+export function verifySessionToken(token: string | undefined, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
+  const secret = sessionSecret();
+  if (!secret || !token) return false;
+  const [expiry, mac] = token.split(".");
+  if (!expiry || !mac || !/^\d+$/.test(expiry) || Number(expiry) < nowSeconds) return false;
+  const expected = createHmac("sha256", secret).update(`session:${expiry}`, "utf8").digest("hex");
+  return safeCompareSecret(mac, expected);
+}

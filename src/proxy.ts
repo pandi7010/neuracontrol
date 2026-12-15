@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { getClientIp, safeCompareSecret } from "@/lib/security";
+import { SESSION_COOKIE, getClientIp, safeCompareSecret, verifySessionToken } from "@/lib/security";
 
 /**
  * Network/Gateway protection layer for NeuraControl (Next.js 16 proxy convention).
@@ -23,15 +23,23 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // The login page and its endpoints are always reachable (the password is the protection there).
+  if (pathname === "/login" || pathname === "/api/login" || pathname === "/api/logout") {
+    return NextResponse.next();
+  }
+
   const allowedIpsRaw = process.env.ADMIN_ALLOWED_IPS?.trim();
   const gatewayHeader = process.env.ADMIN_GATEWAY_HEADER?.trim();
   const gatewaySecret = process.env.ADMIN_GATEWAY_SECRET?.trim();
+  const passwordConfigured = Boolean(process.env.ADMIN_PASSWORD?.trim());
+  const gatewayConfigured = Boolean(gatewayHeader && gatewaySecret);
+  const hasNetworkRules = Boolean(allowedIpsRaw) || gatewayConfigured;
 
   // Fail closed: a public deployment without any admin protection serves nothing but the machine API.
-  if (process.env.NODE_ENV === "production" && !allowedIpsRaw && !(gatewayHeader && gatewaySecret)) {
+  if (process.env.NODE_ENV === "production" && !hasNetworkRules && !passwordConfigured) {
     return NextResponse.json(
       {
-        error: "Administrator access is not configured. Set ADMIN_ALLOWED_IPS (or the gateway header variables) on the server.",
+        error: "Administrator access is not configured. Set ADMIN_PASSWORD (or ADMIN_ALLOWED_IPS / the gateway header variables) on the server.",
         code: "ADMIN_ACCESS_NOT_CONFIGURED",
         your_ip: getClientIp(request.headers),
       },
@@ -39,6 +47,12 @@ export function proxy(request: NextRequest) {
     );
   }
 
+  if (!hasNetworkRules && !passwordConfigured) {
+    return NextResponse.next(); // development without any protection configured
+  }
+
+  // 1) Network rules (allowed IP and / or private gateway header): all configured rules must pass.
+  let networkOk = hasNetworkRules;
   if (allowedIpsRaw) {
     const allowedSet = new Set(
       allowedIpsRaw
@@ -48,31 +62,33 @@ export function proxy(request: NextRequest) {
     );
     const clientIp = getClientIp(request.headers);
     const isLocal = clientIp === "127.0.0.1" || clientIp === "::1" || clientIp === "::ffff:127.0.0.1";
-    if (!allowedSet.has(clientIp) && !(isLocal && allowedSet.has("localhost"))) {
-      return NextResponse.json(
-        {
-          error: "Access restricted to authorized private gateway / allowlisted network.",
-          code: "NETWORK_ACCESS_DENIED",
-        },
-        { status: 403 }
-      );
-    }
+    if (!allowedSet.has(clientIp) && !(isLocal && allowedSet.has("localhost"))) networkOk = false;
+  }
+  if (gatewayConfigured) {
+    const provided = request.headers.get(gatewayHeader as string) ?? "";
+    if (!provided || !safeCompareSecret(provided, gatewaySecret as string)) networkOk = false;
+  }
+  if (networkOk) return NextResponse.next();
+
+  // 2) Password session (any network): signed cookie set by /api/login.
+  if (passwordConfigured && verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)) {
+    return NextResponse.next();
   }
 
-  if (gatewayHeader && gatewaySecret) {
-    const provided = request.headers.get(gatewayHeader) ?? "";
-    if (!provided || !safeCompareSecret(provided, gatewaySecret)) {
-      return NextResponse.json(
-        {
-          error: "Missing or invalid private access gateway verification header.",
-          code: "GATEWAY_VERIFICATION_FAILED",
-        },
-        { status: 403 }
-      );
+  // Not allowed.
+  if (passwordConfigured) {
+    if (request.method === "GET" && !pathname.startsWith("/api/")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/login";
+      url.search = "";
+      return NextResponse.redirect(url);
     }
+    return NextResponse.json({ error: "Login required.", code: "LOGIN_REQUIRED" }, { status: 401 });
   }
-
-  return NextResponse.next();
+  return NextResponse.json(
+    { error: "Access restricted to authorized private gateway / allowlisted network.", code: "NETWORK_ACCESS_DENIED" },
+    { status: 403 }
+  );
 }
 
 export const config = {
